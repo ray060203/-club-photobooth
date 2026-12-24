@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>동아리 전용 온라인 포토부스 - 인생네컷</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans KR & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #FAF9F6;
+      color: #1E293B;
+    }
+
+    /* Countdown Pop Animation */
+    @keyframes countPop {
+      0% { transform: scale(0.5); opacity: 0; }
+      30% { transform: scale(1.12); opacity: 1; }
+      100% { transform: scale(1); opacity: 0.95; }
+    }
+    .animate-count-pop {
+      animation: countPop 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Camera Flash Overlay Animation */
+    @keyframes flashFade {
+      0% { opacity: 0.95; }
+      100% { opacity: 0; }
+    }
+    .animate-flash {
+      animation: flashFade 0.45s ease-out forwards;
+    }
+
+    /* Custom Scrollbar for smooth desktop feel */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    /* Mirror video transform */
+    .mirror-on {
+      transform: scaleX(-1);
+    }
+
+    /* Soft dotted checkerboard for transparent frame hint */
+    .bg-soft-grid {
+      background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-sky-200 selection:text-sky-900">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-[#FAF9F6]/90 backdrop-blur-md border-b border-slate-200/70">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-500 flex items-center justify-center text-white shadow-sm shadow-sky-200">
+          <!-- Camera Icon SVG -->
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-800 leading-tight">
+            동아리 전용 인생네컷
+          </h1>
+          <p class="text-xs text-slate-500 font-medium">노트북 웹캠 · 커스텀 투명 PNG 프레임 지원</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="headerStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          준비 완료
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content: Two-Column Desktop Layout -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- LEFT COLUMN: Webcam Preview & Shooting Controls (7 cols on lg) -->
+    <section class="lg:col-span-7 flex flex-col gap-4">
+
+      <!-- Camera Card -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200/80">
+        <!-- Quick Status Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span id="activeSlotBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-700">
+              1번 컷 촬영 대기
+            </span>
+            <span id="shootProgressText" class="text-xs font-medium text-slate-500">
+              촬영 완료: 0 / 4
+            </span>
+          </div>
+
+          <!-- Mirror Toggle -->
+          <button id="mirrorToggleBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+            </svg>
+            좌우 반전: <span id="mirrorStateText" class="text-sky-600 font-bold">ON</span>
+          </button>
+        </div>
+
+        <!-- Video Preview Stage -->
+        <div id="cameraStage" class="relative w-full aspect-[4/3] bg-slate-900 rounded-2xl overflow-hidden shadow-inner flex items-center justify-center">
+          <video id="webcamVideo" autoplay playsinline muted class="w-full h-full object-cover mirror-on transition-all duration-200"></video>
+
+          <!-- Subtle Slot Frame Guide Overlay -->
+          <div class="pointer-events-none absolute inset-4 border-2 border-white/25 rounded-xl"></div>
+
+          <!-- Countdown Overlay -->
+          <div id="countdownOverlay" class="hidden absolute inset-0 bg-black/25 backdrop-blur-[1px] flex flex-col items-center justify-center z-20">
+            <span id="countdownNumber" class="text-white text-8xl sm:text-9xl font-black drop-shadow-2xl">3</span>
+            <span id="countdownLabel" class="mt-2 px-4 py-1 rounded-full bg-black/45 text-white text-sm font-semibold">포즈를 취해주세요!</span>
+          </div>
+
+          <!-- Flash Overlay -->
+          <div id="flashOverlay" class="hidden pointer-events-none absolute inset-0 bg-white z-30"></div>
+
+          <!-- Camera Fallback / Permission Error State -->
+          <div id="cameraFallback" class="hidden absolute inset-0 bg-slate-900/95 text-white p-6 flex flex-col items-center justify-center text-center z-20">
+            <div class="w-14 h-14 rounded-2xl bg-rose-500/20 text-rose-300 flex items-center justify-center mb-3">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+              </svg>
+            </div>
+            <h3 class="text-base sm:text-lg font-bold mb-1">카메라를 사용할 수 없어요</h3>
+            <p id="cameraErrorMsg" class="text-xs sm:text-sm text-slate-300 max-w-sm mb-4">
+              브라우저의 카메라 권한을 허용하거나, 웹캠이 연결되어 있는지 확인해주세요. 사진 파일을 직접 업로드해서 테스트할 수도 있습니다!
+            </p>
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <button id="retryCameraBtn" type="button" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs sm:text-sm font-semibold transition">
+                카메라 다시 연결
+              </button>
+              <label class="cursor-pointer px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-semibold transition">
+                사진 파일 올리기
+                <input id="fallbackPhotoInput" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Shooting Controls -->
+        <div class="mt-4 flex flex-col sm:flex-row gap-3">
+          <button id="startAutoShootBtn" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-sky-500 hover:bg-sky-600 active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-sm shadow-sky-200 transition disabled:opacity-50 disabled:cursor-not-allowed">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+            </svg>
+            4장 연속 촬영
+          </button>
+
+          <button id="shootOneBtn" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-900 active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            1장씩 촬영
+          </button>
+
+          <label class="cursor-pointer inline-flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 font-semibold text-sm transition" title="현재 선택된 칸에 사진 파일을 직접 업로드합니다">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+            </svg>
+            파일 넣기
+            <input id="manualPhotoUpload" type="file" accept="image/*" class="hidden" />
+          </label>
+        </div>
+
+        <!-- Timer & Filter Settings Row -->
+        <div class="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+          <!-- Timer Options -->
+          <div class="sm:col-span-5 flex items-center gap-2">
+            <span class="text-xs font-bold text-slate-500 whitespace-nowrap">타이머</span>
+            <div class="flex bg-slate-100 p-1 rounded-xl w-full">
+              <button type="button" data-timer="3" class="timer-btn flex-1 py-1.5 text-xs font-bold rounded-lg bg-white text-sky-600 shadow-sm transition">3초</button>
+              <button type="button" data-timer="5" class="timer-btn flex-1 py-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-800 transition">5초</button>
+              <button type="button" data-timer="10" class="timer-btn flex-1 py-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-800 transition">10초</button>
+            </div>
+          </div>
+
+          <!-- Filter Options -->
+          <div class="sm:col-span-7 flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+            <span class="text-xs font-bold text-slate-500 whitespace-nowrap">필터</span>
+            <div id="filterBtnGroup" class="flex items-center gap-1.5">
+              <button type="button" data-filter="normal" class="filter-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500 text-white shadow-sm transition">원본</button>
+              <button type="button" data-filter="bw" class="filter-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">흑백</button>
+              <button type="button" data-filter="warm" class="filter-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">따뜻한 톤</button>
+              <button type="button" data-filter="cool" class="filter-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">쿨톤</button>
+              <button type="button" data-filter="vintage" class="filter-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">빈티지</button>
+              <button type="button" data-filter="soft" class="filter-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">뽀샤시</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Friendly Tips Card -->
+      <div class="bg-sky-50/80 border border-sky-200/70 rounded-2xl p-4 flex items-start gap-3">
+        <div class="w-8 h-8 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0 mt-0.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.517 0c.85.493 1.509 1.333 1.509 2.316V18" />
+          </svg>
+        </div>
+        <div class="text-xs sm:text-sm text-sky-900 leading-relaxed">
+          <p class="font-bold mb-0.5">동아리 프레임 제작 & 촬영 꿀팁</p>
+          <p class="text-sky-800/90">
+            투명 PNG 프레임을 업로드하면 사진 위에 예쁘게 씌워져요!
+            <strong>세로 4컷(600×1800px)</strong> 또는 <strong>격자 4컷(1200×1800px)</strong> 비율로 제작하면 가장 깔끔하게 맞습니다. 오른쪽 미리보기에서 특정 칸을 클릭하면 그 컷만 다시 찍을 수 있어요.
+          </p>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- RIGHT COLUMN: Live 4-Cut Result Preview & Frame Controls (5 cols on lg) -->
+    <section class="lg:col-span-5 flex flex-col gap-4">
+
+      <!-- Live Composed Result Card -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200/80 flex flex-col items-center">
+        <div class="w-full flex items-center justify-between mb-3">
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-800">실시간 완성 미리보기</h2>
+          <span id="canvasSizeLabel" class="text-xs font-medium text-slate-400">600 × 1800 px</span>
+        </div>
+
+        <!-- Canvas Container with Interactive Slot Hitboxes -->
+        <div class="w-full bg-soft-grid rounded-2xl p-4 flex items-center justify-center border border-slate-100">
+          <div id="previewWrapper" class="relative shadow-lg rounded-lg overflow-hidden transition-all duration-300" style="max-height: 520px;">
+            <canvas id="compositeCanvas" class="block w-full h-auto max-h-[520px] object-contain"></canvas>
+            <!-- Interactive Slot Overlay (positioned by JS matching layout) -->
+            <div id="slotOverlayContainer" class="absolute inset-0"></div>
+          </div>
+        </div>
+
+        <p class="mt-2.5 text-[11px] sm:text-xs text-slate-500 font-medium text-center">
+          미리보기 속 사진 칸을 클릭하면 해당 번호(1~4번)만 다시 촬영/교체할 수 있어요.
+        </p>
+
+        <!-- Action Buttons: Download & Reset -->
+        <div class="w-full mt-4 grid grid-cols-3 gap-2.5">
+          <button id="downloadBtn" type="button" class="col-span-2 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-500 hover:from-sky-600 hover:to-blue-600 text-white font-bold text-sm shadow-sm shadow-sky-200 transition active:scale-[0.99]">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+            이미지 저장하기
+          </button>
+
+          <button id="resetAllBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-3 rounded-2xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-700 font-bold text-sm transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+            초기화
+          </button>
+        </div>
+      </div>
+
+      <!-- Layout & Custom Frame Settings Card -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200/80 flex flex-col gap-4">
+        <h2 class="text-sm sm:text-base font-extrabold text-slate-800">레이아웃 및 프레임 설정</h2>
+
+        <!-- Layout Selector -->
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-2">사진 배열 (레이아웃)</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-layout="strip" class="layout-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-sky-500 bg-sky-50 text-sky-700 font-bold text-xs sm:text-sm transition">
+              <span class="w-3 h-5 border-2 border-current rounded-[2px] flex flex-col justify-between p-[1px]">
+                <span class="h-[2px] bg-current w-full"></span>
+                <span class="h-[2px] bg-current w-full"></span>
+              </span>
+              세로 4컷 (1×4)
+            </button>
+            <button type="button" data-layout="grid" class="layout-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-bold text-xs sm:text-sm transition">
+              <span class="w-4 h-5 border-2 border-current rounded-[2px] grid grid-cols-2 gap-[1px] p-[1px]">
+                <span class="bg-current"></span><span class="bg-current"></span>
+                <span class="bg-current"></span><span class="bg-current"></span>
+              </span>
+              격자 4컷 (2×2)
+            </button>
+          </div>
+        </div>
+
+        <!-- Preset Frames -->
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-2">기본 제공 프레임</label>
+          <div class="grid grid-cols-4 gap-2">
+            <button type="button" data-preset="black" class="preset-btn py-2 px-2 rounded-xl border-2 border-sky-500 bg-slate-900 text-white text-xs font-bold transition shadow-sm">블랙</button>
+            <button type="button" data-preset="white" class="preset-btn py-2 px-2 rounded-xl border-2 border-slate-200 bg-white text-slate-800 text-xs font-bold transition shadow-sm">화이트</button>
+            <button type="button" data-preset="sky" class="preset-btn py-2 px-2 rounded-xl border-2 border-slate-200 bg-sky-200 text-sky-900 text-xs font-bold transition shadow-sm">스카이</button>
+            <button type="button" data-preset="yellow" class="preset-btn py-2 px-2 rounded-xl border-2 border-slate-200 bg-amber-200 text-amber-900 text-xs font-bold transition shadow-sm">옐로우</button>
+          </div>
+        </div>
+
+        <!-- Custom Transparent PNG Frame Upload -->
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-dashed border-slate-300">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-bold text-slate-700">직접 만든 프레임 업로드 (PNG / WEBP)</span>
+            <button id="clearCustomFrameBtn" type="button" class="hidden text-xs font-semibold text-rose-500 hover:text-rose-600">삭제</button>
+          </div>
+          <label class="cursor-pointer w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 text-slate-700 hover:text-sky-700 text-xs font-bold transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+            </svg>
+            <span id="customFrameName">투명 PNG 프레임 파일 선택</span>
+            <input id="customFrameInput" type="file" accept="image/png,image/webp" class="hidden" />
+          </label>
+
+          <!-- Frame Layer Mode Toggle -->
+          <div class="mt-3 flex items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-slate-600">프레임 배치 순서</span>
+            <select id="frameLayerMode" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-400">
+              <option value="over">사진 위에 프레임 덮기 (투명 PNG 권장)</option>
+              <option value="under">프레임 위에 사진 배치</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Background Color & Optional Bottom Caption -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+          <div class="sm:col-span-4">
+            <label class="block text-xs font-bold text-slate-500 mb-1.5">배경 색상</label>
+            <div class="flex items-center gap-2 bg-slate-50 p-1.5 rounded-xl border border-slate-200">
+              <input id="bgColorPicker" type="color" value="#1E293B" class="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent p-0" />
+              <span id="bgColorHex" class="text-xs font-mono font-semibold text-slate-600 uppercase">#1E293B</span>
+            </div>
+          </div>
+
+          <div class="sm:col-span-8">
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="captionInput" class="text-xs font-bold text-slate-500">하단 문구 (선택)</label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-slate-600">
+                <input id="showCaptionToggle" type="checkbox" checked class="rounded text-sky-500 focus:ring-sky-400" />
+                표시하기
+              </label>
+            </div>
+            <input id="captionInput" type="text" value="2026 동아리 행사" placeholder="예: 2026 동아리 MT" maxlength="28" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:bg-white transition" />
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Toast Notification (replaces alert) -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-slate-900/95 text-white text-xs sm:text-sm font-semibold shadow-lg pointer-events-none opacity-0 translate-y-4 transition-all duration-300">
+    알림 메시지
+  </div>
+
+  <!-- Footer -->
+  <footer class="py-5 text-center text-xs text-slate-400 font-medium">
+    모든 사진은 브라우저 내에서만 처리되며 외부 서버로 전송되지 않습니다.
+  </footer>
+
+  <script>
+    // =========================================================
+    // 1. State & Layout Configurations
+    // =========================================================
+    const state = {
+      layout: 'strip', // 'strip' (1x4) | 'grid' (2x2)
+      timer: 3, // 3 | 5 | 10
+      mirror: true,
+      filter: 'normal', // normal | bw | warm | cool | vintage | soft
+      bgColor: '#1E293B',
+      preset: 'black', // black | white | sky | yellow | custom
+      showCaption: true,
+      captionText: '2026 동아리 행사',
+      customFrameImg: null,
+      frameLayerMode: 'over', // 'over' (frame on top of photos) | 'under' (photos on top of frame)
+      photos: [null, null, null, null], // Array of HTMLCanvasElement / HTMLImageElement
+      activeSlot: 0, // 0..3
+      isShooting: false,
+      stream: null
+    };
+
+    const PRESETS = {
+      black: { bg: '#1E293B', text: '#F8FAFC', border: '#334155' },
+      white: { bg: '#FFFFFF', text: '#1E293B', border: '#E2E8F0' },
+      sky:   { bg: '#BAE6FD', text: '#0C4A6E', border: '#7DD3FC' },
+      yellow:{ bg: '#FDE68A', text: '#78350F', border: '#FCD34D' }
+    };
+
+    const FILTERS = {
+      normal:  'none',
+      bw:      'grayscale(100%) contrast(1.08)',
+      warm:    'sepia(24%) saturate(1.18) brightness(1.03)',
+      cool:    'hue-rotate(12deg) saturate(0.95) brightness(1.04) contrast(1.02)',
+      vintage: 'sepia(38%) contrast(0.92) brightness(0.97) saturate(0.9)',
+      soft:    'brightness(1.09) contrast(0.93) saturate(1.08)'
+    };
+
+    // High-resolution output canvas definitions
+    const LAYOUTS = {
+      strip: {
+        width: 600,
+        height: 1800,
+        label: '600 × 1800 px',
+        slots: [
+          { x: 40, y: 40,   w: 520, h: 375 },
+          { x: 40, y: 440,  w: 520, h: 375 },
+          { x: 40, y: 840,  w: 520, h: 375 },
+          { x: 40, y: 1240, w: 520, h: 375 }
+        ],
+        captionY: 1715,
+        captionSize: 30
+      },
+      grid: {
+        width: 1200,
+        height: 1800,
+        label: '1200 × 1800 px',
+        slots: [
+          { x: 50,  y: 60,  w: 525, h: 740 },
+          { x: 625, y: 60,  w: 525, h: 740 },
+          { x: 50,  y: 840, w: 525, h: 740 },
+          { x: 625, y: 840, w: 525, h: 740 }
+        ],
+        captionY: 1705,
+        captionSize: 42
+      }
+    };
+
+    // =========================================================
+    // 2. DOM Elements
+    // =========================================================
+    const video = document.getElementById('webcamVideo');
+    const cameraFallback = document.getElementById('cameraFallback');
+    const cameraErrorMsg = document.getElementById('cameraErrorMsg');
+    const retryCameraBtn = document.getElementById('retryCameraBtn');
+    const fallbackPhotoInput = document.getElementById('fallbackPhotoInput');
+    const manualPhotoUpload = document.getElementById('manualPhotoUpload');
+
+    const countdownOverlay = document.getElementById('countdownOverlay');
+    const countdownNumber = document.getElementById('countdownNumber');
+    const countdownLabel = document.getElementById('countdownLabel');
+    const flashOverlay = document.getElementById('flashOverlay');
+
+    const mirrorToggleBtn = document.getElementById('mirrorToggleBtn');
+    const mirrorStateText = document.getElementById('mirrorStateText');
+    const startAutoShootBtn = document.getElementById('startAutoShootBtn');
+    const shootOneBtn = document.getElementById('shootOneBtn');
+
+    const activeSlotBadge = document.getElementById('activeSlotBadge');
+    const shootProgressText = document.getElementById('shootProgressText');
+    const headerStatusBadge = document.getElementById('headerStatusBadge');
+
+    const compositeCanvas = document.getElementById('compositeCanvas');
+    const ctx = compositeCanvas.getContext('2d');
+    const slotOverlayContainer = document.getElementById('slotOverlayContainer');
+    const canvasSizeLabel = document.getElementById('canvasSizeLabel');
+
+    const customFrameInput = document.getElementById('customFrameInput');
+    const customFrameName = document.getElementById('customFrameName');
+    const clearCustomFrameBtn = document.getElementById('clearCustomFrameBtn');
+    const frameLayerMode = document.getElementById('frameLayerMode');
+
+    const bgColorPicker = document.getElementById('bgColorPicker');
+    const bgColorHex = document.getElementById('bgColorHex');
+    const captionInput = document.getElementById('captionInput');
+    const showCaptionToggle = document.getElementById('showCaptionToggle');
+
+    const downloadBtn = document.getElementById('downloadBtn');
+    const resetAllBtn = document.getElementById('resetAllBtn');
+    const toastEl = document.getElementById('toast');
+
+    // =========================================================
+    // 3. Utility Functions (Toast, Sound, Sleep)
+    // =========================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove('opacity-0', 'translate-y-4');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.add('opacity-0', 'translate-y-4');
+      }, 2400);
+    }
+
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    // Simple Web Audio API beep / shutter click (no external files)
+    function playBeep(freq = 880, duration = 0.08, type = 'sine') {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ac = new AudioCtx();
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.08, ac.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start();
+        osc.stop(ac.currentTime + duration);
+      } catch (e) {
+        // Ignore audio errors on restricted devices
+      }
+    }
+
+    function triggerFlash() {
+      flashOverlay.classList.remove('hidden', 'animate-flash');
+      void flashOverlay.offsetWidth; // force reflow
+      flashOverlay.classList.add('animate-flash');
+      setTimeout(() => flashOverlay.classList.add('hidden'), 460);
+    }
+
+    // Draw image/video into rectangle with "cover" aspect ratio crop
+    function drawImageCover(targetCtx, img, x, y, w, h) {
+      const iw = img.videoWidth || img.naturalWidth || img.width;
+      const ih = img.videoHeight || img.naturalHeight || img.height;
+      if (!iw || !ih) return;
+
+      const scale = Math.max(w / iw, h / ih);
+      const sw = w / scale;
+      const sh = h / scale;
+      const sx = (iw - sw) / 2;
+      const sy = (ih - sh) / 2;
+
+      targetCtx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    }
+
+    // =========================================================
+    // 4. Webcam Initialization
+    // =========================================================
+    async function initCamera() {
+      if (state.stream) {
+        state.stream.getTracks().forEach((t) => t.stop());
+        state.stream = null;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        cameraFallback.classList.remove('hidden');
+        cameraErrorMsg.textContent = '이 브라우저에서는 웹캠 기능을 지원하지 않아요. 사진 파일을 직접 업로드해서 이용해보세요!';
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
+          audio: false
+        });
+        state.stream = stream;
+        video.srcObject = stream;
+        cameraFallback.classList.add('hidden');
+        updateLiveVideoFilter();
+      } catch (err) {
+        cameraFallback.classList.remove('hidden');
+        if (err.name === 'NotAllowedError') {
+          cameraErrorMsg.textContent = '카메라 권한이 거부되었어요. 주소창 왼쪽 아이콘에서 카메라 권한을 허용한 뒤 다시 시도해주세요.';
+        } else {
+          cameraErrorMsg.textContent = '노트북 카메라를 찾을 수 없어요. 웹캠 연결을 확인하거나 아래 버튼으로 사진 파일을 직접 올려보세요.';
+        }
+      }
+    }
+
+    function updateLiveVideoFilter() {
+      video.style.filter = FILTERS[state.filter] || 'none';
+    }
+
+    // =========================================================
+    // 5. Status & UI Updates
+    // =========================================================
+    function updateStatusUI() {
+      const filledCount = state.photos.filter(Boolean).length;
+      shootProgressText.textContent = `촬영 완료: ${filledCount} / 4`;
+      activeSlotBadge.textContent = `${state.activeSlot + 1}번 컷 촬영 대기`;
+
+      if (state.isShooting) {
+        startAutoShootBtn.disabled = true;
+        shootOneBtn.disabled = true;
+        headerStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span> 촬영 중...`;
+        headerStatusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80';
+      } else {
+        startAutoShootBtn.disabled = false;
+        shootOneBtn.disabled = false;
+        if (filledCount === 4) {
+          headerStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-500"></span> 4컷 완성!`;
+          headerStatusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200/80';
+        } else {
+          headerStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> 준비 완료`;
+          headerStatusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80';
+        }
+      }
+    }
+
+    function renderSlotOverlays() {
+      const layoutCfg = LAYOUTS[state.layout];
+      slotOverlayContainer.innerHTML = '';
+
+      layoutCfg.slots.forEach((slot, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.style.left = `${(slot.x / layoutCfg.width) * 100}%`;
+        btn.style.top = `${(slot.y / layoutCfg.height) * 100}%`;
+        btn.style.width = `${(slot.w / layoutCfg.width) * 100}%`;
+        btn.style.height = `${(slot.h / layoutCfg.height) * 100}%`;
+
+        const isActive = idx === state.activeSlot;
+        btn.className = `group absolute rounded-sm transition-all flex items-center justify-center focus:outline-none ${
+          isActive ? 'ring-2 ring-sky-400 ring-inset' : 'hover:bg-sky-500/15'
+        }`;
+        btn.title = `${idx + 1}번 컷 선택 / 다시 찍기`;
+
+        const badge = document.createElement('span');
+        badge.className = `opacity-0 group-hover:opacity-100 transition-opacity px-2.5 py-1 rounded-full text-[11px] font-bold shadow-sm ${
+          state.photos[idx] ? 'bg-slate-900/80 text-white' : 'bg-sky-500/90 text-white'
+        }`;
+        badge.textContent = state.photos[idx] ? `${idx + 1}번 재촬영` : `${idx + 1}번 선택`;
+
+        btn.appendChild(badge);
+        btn.addEventListener('click', () => {
+          if (state.isShooting) return;
+          state.activeSlot = idx;
+          updateStatusUI();
+          renderSlotOverlays();
+          showToast(`${idx + 1}번 컷을 선택했어요. 촬영 또는 파일 올리기를 눌러주세요!`);
+        });
+
+        slotOverlayContainer.appendChild(btn);
+      });
+    }
+
+    // =========================================================
+    // 6. Real-Time Canvas Compositor
+    // =========================================================
+    function renderComposite() {
+      const layoutCfg = LAYOUTS[state.layout];
+      compositeCanvas.width = layoutCfg.width;
+      compositeCanvas.height = layoutCfg.height;
+      canvasSizeLabel.textContent = layoutCfg.label;
+
+      // 1) Base background fill
+      ctx.save();
+      ctx.fillStyle = state.bgColor;
+      ctx.fillRect(0, 0, layoutCfg.width, layoutCfg.height);
+      ctx.restore();
+
+      const drawPhotosLayer = () => {
+        layoutCfg.slots.forEach((slot, idx) => {
+          ctx.save();
+          // Subtle rounded corners on photos when using preset frames (not custom overlay)
+          const r = state.customFrameImg ? 0 : 12;
+          ctx.beginPath();
+          ctx.moveTo(slot.x + r, slot.y);
+          ctx.lineTo(slot.x + slot.w - r, slot.y);
+          ctx.quadraticCurveTo(slot.x + slot.w, slot.y, slot.x + slot.w, slot.y + r);
+          ctx.lineTo(slot.x + slot.w, slot.y + slot.h - r);
+          ctx.quadraticCurveTo(slot.x + slot.w, slot.y + slot.h, slot.x + slot.w - r, slot.y + slot.h);
+          ctx.lineTo(slot.x + r, slot.y + slot.h);
+          ctx.quadraticCurveTo(slot.x, slot.y + slot.h, slot.x, slot.y + slot.h - r);
+          ctx.lineTo(slot.x, slot.y + r);
+          ctx.quadraticCurveTo(slot.x, slot.y, slot.x + r, slot.y);
+          ctx.closePath();
+          ctx.clip();
+
+          const photo = state.photos[idx];
+          if (photo) {
+            ctx.filter = FILTERS[state.filter] || 'none';
+            drawImageCover(ctx, photo, slot.x, slot.y, slot.w, slot.h);
+            ctx.filter = 'none';
+          } else {
+            // Empty slot placeholder
+            ctx.fillStyle = '#F1F5F9';
+            ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
+            ctx.fillStyle = '#94A3B8';
+            ctx.font = `700 ${state.layout === 'strip' ? 42 : 56}px Inter, "Noto Sans KR", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`${idx + 1}`, slot.x + slot.w / 2, slot.y + slot.h / 2);
+          }
+          ctx.restore();
+        });
+      };
+
+      const drawCustomFrameLayer = () => {
+        if (state.customFrameImg) {
+          ctx.drawImage(state.customFrameImg, 0, 0, layoutCfg.width, layoutCfg.height);
+        }
+      };
+
+      // 2) Layer ordering: frame over photos vs photos over frame
+      if (state.frameLayerMode === 'under') {
+        drawCustomFrameLayer();
+        drawPhotosLayer();
+      } else {
+        drawPhotosLayer();
+        drawCustomFrameLayer();
+      }
+
+      // 3) Subtle border for built-in presets (only when no custom frame image)
+      if (!state.customFrameImg && PRESETS[state.preset]) {
+        ctx.save();
+        ctx.strokeStyle = PRESETS[state.preset].border;
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, layoutCfg.width - 6, layoutCfg.height - 6);
+        ctx.restore();
+      }
+
+      // 4) Optional bottom caption text
+      if (state.showCaption && state.captionText.trim() !== '') {
+        ctx.save();
+        const presetColor = PRESETS[state.preset] ? PRESETS[state.preset].text : '#FFFFFF';
+        // Choose readable text color automatically based on bg brightness
+        ctx.fillStyle = isLightColor(state.bgColor) ? '#1E293B' : presetColor;
+        ctx.font = `800 ${layoutCfg.captionSize}px "Noto Sans KR", Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(state.captionText.trim(), layoutCfg.width / 2, layoutCfg.captionY);
+        ctx.restore();
+      }
+
+      renderSlotOverlays();
+    }
+
+    function isLightColor(hex) {
+      const c = hex.replace('#', '');
+      if (c.length !== 6) return false;
+      const r = parseInt(c.substr(0, 2), 16);
+      const g = parseInt(c.substr(2, 2), 16);
+      const b = parseInt(c.substr(4, 2), 16);
+      return (r * 299 + g * 587 + b * 114) / 1000 > 175;
+    }
+
+    // =========================================================
+    // 7. Capture Logic (Countdown, Single Shot, 4-Cut Auto)
+    // =========================================================
+    async function runCountdown(seconds, labelText) {
+      countdownOverlay.classList.remove('hidden');
+      countdownLabel.textContent = labelText;
+
+      for (let i = seconds; i > 0; i--) {
+        countdownNumber.textContent = i;
+        countdownNumber.classList.remove('animate-count-pop');
+        void countdownNumber.offsetWidth;
+        countdownNumber.classList.add('animate-count-pop');
+        playBeep(i === 1 ? 1046 : 660, 0.08);
+        await sleep(950);
+      }
+
+      countdownOverlay.classList.add('hidden');
+    }
+
+    function captureFrameFromVideo(slotIndex) {
+      if (!video.srcObject || video.readyState < 2) {
+        showToast('카메라가 준비되지 않았어요. 파일 넣기 버튼으로 사진을 올려보세요!');
+        return false;
+      }
+
+      const capCanvas = document.createElement('canvas');
+      capCanvas.width = video.videoWidth || 1280;
+      capCanvas.height = video.videoHeight || 960;
+      const cctx = capCanvas.getContext('2d');
+
+      if (state.mirror) {
+        cctx.translate(capCanvas.width, 0);
+        cctx.scale(-1, 1);
+      }
+      cctx.drawImage(video, 0, 0, capCanvas.width, capCanvas.height);
+
+      state.photos[slotIndex] = capCanvas;
+      triggerFlash();
+      playBeep(1200, 0.12, 'triangle');
+      renderComposite();
+      return true;
+    }
+
+    async function handleShootOne() {
+      if (state.isShooting) return;
+      if (!state.stream) {
+        showToast('웹캠이 꺼져 있어요. 사진 파일을 직접 업로드하거나 카메라를 연결해주세요!');
+        return;
+      }
+      state.isShooting = true;
+      updateStatusUI();
+
+      await runCountdown(state.timer, `${state.activeSlot + 1}번 컷 촬영!`);
+      const ok = captureFrameFromVideo(state.activeSlot);
+
+      if (ok) {
+        const nextEmpty = state.photos.findIndex((p, i) => !p && i > state.activeSlot);
+        if (nextEmpty !== -1) state.activeSlot = nextEmpty;
+        else if (state.activeSlot < 3) state.activeSlot += 1;
+        showToast(`${state.activeSlot === 3 && state.photos[3] ? '4컷이 모두 완성되었어요!' : '촬영 완료!'}`);
+      }
+
+      state.isShooting = false;
+      updateStatusUI();
+      renderSlotOverlays();
+    }
+
+    async function handleAutoShootFour() {
+      if (state.isShooting) return;
+      if (!state.stream) {
+        showToast('웹캠이 꺼져 있어요. 사진 파일을 직접 업로드하거나 카메라를 연결해주세요!');
+        return;
+      }
+      state.isShooting = true;
+      updateStatusUI();
+
+      for (let i = 0; i < 4; i++) {
+        state.activeSlot = i;
+        updateStatusUI();
+        renderSlotOverlays();
+        await runCountdown(state.timer, `${i + 1} / 4 번째 컷`);
+        const ok = captureFrameFromVideo(i);
+        if (!ok) break;
+        if (i < 3) await sleep(650);
+      }
+
+      state.isShooting = false;
+      updateStatusUI();
+      renderSlotOverlays();
+      showToast('4장 연속 촬영 완료! 저장하기 버튼을 눌러보세요.');
+    }
+
+    function handlePhotoFileUpload(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          state.photos[state.activeSlot] = img;
+          renderComposite();
+          const nextEmpty = state.photos.findIndex((p) => !p);
+          if (nextEmpty !== -1) state.activeSlot = nextEmpty;
+          updateStatusUI();
+          renderSlotOverlays();
+          showToast('사진이 추가되었어요!');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // =========================================================
+    // 8. Event Listeners
+    // =========================================================
+    retryCameraBtn.addEventListener('click', initCamera);
+
+    mirrorToggleBtn.addEventListener('click', () => {
+      state.mirror = !state.mirror;
+      video.classList.toggle('mirror-on', state.mirror);
+      mirrorStateText.textContent = state.mirror ? 'ON' : 'OFF';
+      mirrorStateText.className = state.mirror ? 'text-sky-600 font-bold' : 'text-slate-400 font-bold';
+    });
+
+    shootOneBtn.addEventListener('click', handleShootOne);
+    startAutoShootBtn.addEventListener('click', handleAutoShootFour);
+
+    fallbackPhotoInput.addEventListener('change', (e) => {
+      handlePhotoFileUpload(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    manualPhotoUpload.addEventListener('change', (e) => {
+      handlePhotoFileUpload(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    // Timer buttons
+    document.querySelectorAll('.timer-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.timer = Number(btn.dataset.timer);
+        document.querySelectorAll('.timer-btn').forEach((b) => {
+          b.className = 'timer-btn flex-1 py-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-800 transition';
+        });
+        btn.className = 'timer-btn flex-1 py-1.5 text-xs font-bold rounded-lg bg-white text-sky-600 shadow-sm transition';
+      });
+    });
+
+    // Filter buttons
+    document.querySelectorAll('.filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.filter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach((b) => {
+          b.className = 'filter-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+        });
+        btn.className = 'filter-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500 text-white shadow-sm transition';
+        updateLiveVideoFilter();
+        renderComposite();
+      });
+    });
+
+    // Layout buttons
+    document.querySelectorAll('.layout-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.layout = btn.dataset.layout;
+        document.querySelectorAll('.layout-btn').forEach((b) => {
+          b.className = 'layout-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-bold text-xs sm:text-sm transition';
+        });
+        btn.className = 'layout-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-sky-500 bg-sky-50 text-sky-700 font-bold text-xs sm:text-sm transition';
+        renderComposite();
+      });
+    });
+
+    // Preset frame buttons
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.preset;
+        state.preset = key;
+        state.bgColor = PRESETS[key].bg;
+        bgColorPicker.value = state.bgColor;
+        bgColorHex.textContent = state.bgColor.toUpperCase();
+
+        document.querySelectorAll('.preset-btn').forEach((b) => {
+          b.classList.remove('border-sky-500', 'ring-2', 'ring-sky-200');
+          b.classList.add('border-slate-200');
+        });
+        btn.classList.remove('border-slate-200');
+        btn.classList.add('border-sky-500', 'ring-2', 'ring-sky-200');
+        renderComposite();
+      });
+    });
+
+    // Custom frame upload
+    customFrameInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          state.customFrameImg = img;
+          customFrameName.textContent = file.name.length > 22 ? file.name.slice(0, 20) + '…' : file.name;
+          clearCustomFrameBtn.classList.remove('hidden');
+          renderComposite();
+          showToast('커스텀 프레임이 적용되었어요!');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    clearCustomFrameBtn.addEventListener('click', () => {
+      state.customFrameImg = null;
+      customFrameInput.value = '';
+      customFrameName.textContent = '투명 PNG 프레임 파일 선택';
+      clearCustomFrameBtn.classList.add('hidden');
+      renderComposite();
+      showToast('커스텀 프레임을 삭제했어요.');
+    });
+
+    frameLayerMode.addEventListener('change', (e) => {
+      state.frameLayerMode = e.target.value;
+      renderComposite();
+    });
+
+    bgColorPicker.addEventListener('input', (e) => {
+      state.bgColor = e.target.value;
+      bgColorHex.textContent = state.bgColor.toUpperCase();
+      renderComposite();
+    });
+
+    captionInput.addEventListener('input', (e) => {
+      state.captionText = e.target.value;
+      renderComposite();
+    });
+
+    showCaptionToggle.addEventListener('change', (e) => {
+      state.showCaption = e.target.checked;
+      renderComposite();
+    });
+
+    // Download final high-res PNG
+    downloadBtn.addEventListener('click', () => {
+      const link = document.createElement('a');
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const fileName = `동아리_인생네컷_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.png`;
+      link.download = fileName;
+      link.href = compositeCanvas.toDataURL('image/png');
+      link.click();
+      showToast('고화질 PNG 이미지로 저장했어요!');
+    });
+
+    // Reset all photos
+    resetAllBtn.addEventListener('click', () => {
+      state.photos = [null, null, null, null];
+      state.activeSlot = 0;
+      renderComposite();
+      updateStatusUI();
+      showToast('모든 컷을 초기화했어요. 새로 촬영해보세요!');
+    });
+
+    // Start app
+    window.addEventListener('DOMContentLoaded', () => {
+      initCamera();
+      renderComposite();
+      updateStatusUI();
+    });
+  </script>
+</body>
+</html>
