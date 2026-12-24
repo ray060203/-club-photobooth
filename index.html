@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>동아리 온라인 포토부스</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Noto+Sans+KR:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F6F5F1;
+      color: #0F172A;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.55); opacity: 0; }
+      35% { transform: scale(1.12); opacity: 1; }
+      100% { transform: scale(1); opacity: 0.96; }
+    }
+    .animate-pop { animation: popIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    @keyframes flashOut {
+      0% { opacity: 0.96; }
+      100% { opacity: 0; }
+    }
+    .animate-flash { animation: flashOut 0.45s ease-out forwards; }
+    .mirror-on { transform: scaleX(-1); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Minimal Header & 3-Step Nav -->
+  <header class="sticky top-0 z-30 bg-[#F6F5F1]/90 backdrop-blur border-b border-slate-200/80">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <h1 class="text-lg font-black tracking-tight text-slate-900">동아리 포토부스</h1>
+      <nav class="grid grid-cols-3 gap-1.5 sm:w-auto w-full" aria-label="진행 단계">
+        <button id="tab1" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-900 text-white transition">1. 프레임</button>
+        <button id="tab2" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 transition">2. 8컷 촬영</button>
+        <button id="tab3" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 transition">3. 4컷 셀렉</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+
+    <!-- STEP 1: 6 Visual Frames (3 Sets x 2 Layouts) -->
+    <section id="step1" class="flex flex-col gap-5">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-xl font-black text-slate-900">프레임 선택</h2>
+        <button id="toStep2Btn" type="button" class="px-5 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-extrabold shadow-sm transition">
+          촬영하러 가기 →
+        </button>
+      </div>
+      <div id="frameGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5"></div>
+    </section>
+
+    <!-- STEP 2: 8-Cut Capture -->
+    <section id="step2" class="hidden flex flex-col gap-4 max-w-4xl mx-auto">
+      <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="step2Progress" class="px-3 py-1 rounded-full text-xs font-extrabold bg-sky-100 text-sky-700">0 / 8</span>
+            <span id="step2FrameLabel" class="text-xs font-bold text-slate-500">세트 1 · 세로형</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="mirrorBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+              좌우반전 <span id="mirrorState" class="text-sky-600">ON</span>
+            </button>
+            <button id="backToStep1Btn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+              프레임 변경
+            </button>
+          </div>
+        </div>
+
+        <!-- Camera Stage -->
+        <div class="relative w-full aspect-[4/3] bg-slate-950 rounded-2xl overflow-hidden flex items-center justify-center">
+          <video id="video" autoplay playsinline muted class="w-full h-full object-cover mirror-on"></video>
+
+          <div id="countdownBox" class="hidden absolute inset-0 bg-black/25 flex items-center justify-center z-20">
+            <span id="countdownNum" class="text-white text-8xl sm:text-9xl font-black drop-shadow-2xl">3</span>
+          </div>
+          <div id="flashBox" class="hidden pointer-events-none absolute inset-0 bg-white z-30"></div>
+
+          <div id="cameraFallback" class="hidden absolute inset-0 bg-slate-950/95 text-white p-6 flex flex-col items-center justify-center text-center z-20 gap-3">
+            <p id="cameraMsg" class="text-sm text-slate-300">카메라 권한을 허용하거나 사진 파일을 넣어주세요.</p>
+            <div class="flex gap-2">
+              <button id="retryCamBtn" type="button" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-xs font-bold">다시 연결</button>
+              <label class="cursor-pointer px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold">
+                파일 넣기
+                <input id="fallbackFileInput" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8-Cut Strip -->
+        <div id="strip8" class="grid grid-cols-4 sm:grid-cols-8 gap-2"></div>
+
+        <!-- Shoot Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+          <button id="auto8Btn" type="button" class="sm:col-span-2 py-3.5 px-4 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm shadow-sm transition disabled:opacity-50">
+            8컷 연속 촬영
+          </button>
+          <button id="oneShotBtn" type="button" class="py-3.5 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition disabled:opacity-50">
+            1컷 촬영
+          </button>
+          <button id="toStep3Btn" type="button" class="py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm transition">
+            4컷 셀렉 →
+          </button>
+        </div>
+
+        <!-- Timer, Filter, File Replace -->
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-timer="3" class="timer-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white">3초</button>
+            <button type="button" data-timer="5" class="timer-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600">5초</button>
+            <button type="button" data-timer="10" class="timer-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600">10초</button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label class="cursor-pointer px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition">
+              파일 넣기
+              <input id="manualFileInput" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button id="clear8Btn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-600 hover:bg-rose-100 transition">
+              전체 삭제
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: Select 4 of 8 & Export -->
+    <section id="step3" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div class="lg:col-span-7 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col gap-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-lg font-black text-slate-900">4컷 선택</h2>
+          <span id="selectCounter" class="px-3 py-1 rounded-full text-xs font-extrabold bg-sky-100 text-sky-700">0 / 4</span>
+        </div>
+        <div id="selectGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+        <!-- Color Filters (Step 3) -->
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
+          <button type="button" data-filter="normal" class="filter-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-extrabold bg-sky-500 text-white">원본</button>
+          <button type="button" data-filter="bw" class="filter-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600">흑백</button>
+          <button type="button" data-filter="warm" class="filter-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600">따뜻한 톤</button>
+          <button type="button" data-filter="cool" class="filter-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600">쿨톤</button>
+          <button type="button" data-filter="vintage" class="filter-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600">빈티지</button>
+          <button type="button" data-filter="soft" class="filter-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600">뽀샤시</button>
+        </div>
+
+        <!-- Caption Input & Toggle -->
+        <div class="flex items-center gap-2.5">
+          <input id="captionInput" type="text" value="2026 동아리 행사" maxlength="28" placeholder="하단 문구" class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400" />
+          <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-bold text-slate-600 whitespace-nowrap">
+            <input id="showCaptionToggle" type="checkbox" checked class="rounded text-sky-500" />
+            문구 표시
+          </label>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+          <button id="backToStep2Btn" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            ← 다시 촬영
+          </button>
+          <button id="clearSelectBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            선택 초기화
+          </button>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col items-center gap-4">
+        <div class="w-full bg-slate-100 rounded-2xl p-3.5 flex items-center justify-center">
+          <canvas id="resultCanvas" class="max-h-[540px] w-auto max-w-full rounded-lg shadow-md"></canvas>
+        </div>
+        <button id="downloadBtn" type="button" class="w-full py-3.5 px-5 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm shadow-sm transition disabled:opacity-40">
+          PNG 다운로드
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-bold shadow-lg pointer-events-none opacity-0 translate-y-3 transition-all duration-300"></div>
+
+  <script>
+    const FRAMES = [
+      { id: 'set1-strip', name: '세트 1 · 세로형', layout: 'strip', width: 600,  height: 1800, bg: '#1E293B', accent: '#38BDF8', src: 'frames/set1-strip.png' },
+      { id: 'set1-grid',  name: '세트 1 · 격자형', layout: 'grid',  width: 1200, height: 1800, bg: '#1E293B', accent: '#38BDF8', src: 'frames/set1-grid.png' },
+      { id: 'set2-strip', name: '세트 2 · 세로형', layout: 'strip', width: 600,  height: 1800, bg: '#E0F2FE', accent: '#0284C7', src: 'frames/set2-strip.png' },
+      { id: 'set2-grid',  name: '세트 2 · 격자형', layout: 'grid',  width: 1200, height: 1800, bg: '#E0F2FE', accent: '#0284C7', src: 'frames/set2-grid.png' },
+      { id: 'set3-strip', name: '세트 3 · 세로형', layout: 'strip', width: 600,  height: 1800, bg: '#FEF3C7', accent: '#D97706', src: 'frames/set3-strip.png' },
+      { id: 'set3-grid',  name: '세트 3 · 격자형', layout: 'grid',  width: 1200, height: 1800, bg: '#FEF3C7', accent: '#D97706', src: 'frames/set3-grid.png' }
+    ];
+
+    const SLOTS = {
+      strip: [
+        { x: 40, y: 40,   w: 520, h: 375 },
+        { x: 40, y: 440,  w: 520, h: 375 },
+        { x: 40, y: 840,  w: 520, h: 375 },
+        { x: 40, y: 1240, w: 520, h: 375 }
+      ],
+      grid: [
+        { x: 50,  y: 60,  w: 525, h: 740 },
+        { x: 625, y: 60,  w: 525, h: 740 },
+        { x: 50,  y: 840, w: 525, h: 740 },
+        { x: 625, y: 840, w: 525, h: 740 }
+      ]
+    };
+
+    const FILTERS = {
+      normal:  'none',
+      bw:      'grayscale(100%) contrast(1.08)',
+      warm:    'sepia(24%) saturate(1.18) brightness(1.03)',
+      cool:    'hue-rotate(12deg) saturate(0.95) brightness(1.04) contrast(1.02)',
+      vintage: 'sepia(38%) contrast(0.92) brightness(0.97) saturate(0.9)',
+      soft:    'brightness(1.09) contrast(0.93) saturate(1.08)'
+    };
+
+    const state = {
+      step: 1,
+      frameId: FRAMES[0].id,
+      timer: 3,
+      mirror: true,
+      filter: 'normal',
+      showCaption: true,
+      captionText: '2026 동아리 행사',
+      activeSlot: 0,
+      captures: Array(8).fill(null),
+      thumbs: Array(8).fill(null),
+      selected: [],
+      isShooting: false,
+      stream: null,
+      loadedImgs: {}
+    };
+
+    const getFrame = () => FRAMES.find((f) => f.id === state.frameId) || FRAMES[0];
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+    function toast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove('opacity-0', 'translate-y-3');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add('opacity-0', 'translate-y-3'), 2000);
+    }
+
+    function beep(freq = 880, dur = 0.08) {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        const ac = new AC();
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.08, ac.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start();
+        osc.stop(ac.currentTime + dur);
+      } catch (_) {}
+    }
+
+    // Step 1: Render 6 frames with actual <img> + fallback preview
+    function renderFrameGrid() {
+      const grid = document.getElementById('frameGrid');
+      grid.innerHTML = '';
+
+      FRAMES.forEach((f) => {
+        const isSelected = f.id === state.frameId;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `group rounded-2xl p-2.5 border-2 text-left transition flex flex-col gap-2 ${
+          isSelected ? 'border-sky-500 bg-sky-50/70 ring-2 ring-sky-200' : 'border-slate-200 bg-white hover:border-slate-300'
+        }`;
+
+        const stage = document.createElement('div');
+        stage.className = 'relative w-full aspect-[2/3] rounded-xl overflow-hidden flex items-center justify-center';
+        stage.style.background = f.bg;
+
+        // Fallback visual preview (shown when frames/*.png is missing)
+        const fallback = document.createElement('div');
+        fallback.className = f.layout === 'strip'
+          ? 'w-[72%] h-[90%] flex flex-col gap-1.5 p-1.5 rounded border-2'
+          : 'w-[86%] h-[86%] grid grid-cols-2 gap-1.5 p-1.5 rounded border-2';
+        fallback.style.borderColor = f.accent;
+        for (let i = 0; i < 4; i++) {
+          const cell = document.createElement('div');
+          cell.className = 'rounded-[3px] bg-white/85 w-full h-full';
+          fallback.appendChild(cell);
+        }
+        stage.appendChild(fallback);
+
+        const img = document.createElement('img');
+        img.src = f.src;
+        img.alt = f.name;
+        img.className = 'relative z-10 w-full h-full object-contain';
+        img.onload = () => {
+          state.loadedImgs[f.id] = img;
+          fallback.remove();
+          if (state.step === 3 && state.frameId === f.id) renderResult();
+        };
+        img.onerror = () => {
+          img.remove();
+        };
+        stage.appendChild(img);
+
+        const label = document.createElement('span');
+        label.className = 'text-xs font-extrabold text-slate-800 truncate';
+        label.textContent = f.name;
+
+        card.appendChild(stage);
+        card.appendChild(label);
+        card.addEventListener('click', () => {
+          state.frameId = f.id;
+          renderFrameGrid();
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    // Step Navigation
+    function goStep(n) {
+      if (state.isShooting) return;
+      state.step = n;
+      document.getElementById('step1').classList.toggle('hidden', n !== 1);
+      document.getElementById('step2').classList.toggle('hidden', n !== 2);
+      document.getElementById('step3').classList.toggle('hidden', n !== 3);
+
+      [1, 2, 3].forEach((i) => {
+        const tab = document.getElementById(`tab${i}`);
+        tab.className = i === n
+          ? 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-900 text-white transition'
+          : 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 transition';
+      });
+
+      const frame = getFrame();
+      document.getElementById('step2FrameLabel').textContent = frame.name;
+
+      if (n === 2) {
+        startCamera();
+        renderStrip8();
+      } else {
+        stopCamera();
+      }
+
+      if (n === 3) {
+        if (state.selected.length === 0) {
+          state.selected = state.captures.map((c, i) => (c ? i : -1)).filter((i) => i !== -1).slice(0, 4);
+        }
+        renderSelectGrid();
+        renderResult();
+      }
+    }
+
+    // Camera
+    const video = document.getElementById('video');
+    async function startCamera() {
+      stopCamera();
+      if (!navigator.mediaDevices?.getUserMedia) {
+        document.getElementById('cameraFallback').classList.remove('hidden');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
+          audio: false
+        });
+        state.stream = stream;
+        video.srcObject = stream;
+        document.getElementById('cameraFallback').classList.add('hidden');
+      } catch (_) {
+        document.getElementById('cameraFallback').classList.remove('hidden');
+      }
+    }
+
+    function stopCamera() {
+      if (state.stream) {
+        state.stream.getTracks().forEach((t) => t.stop());
+        state.stream = null;
+      }
+    }
+
+    // Step 2: 8-Cut Capture
+    function renderStrip8() {
+      const strip = document.getElementById('strip8');
+      strip.innerHTML = '';
+      const count = state.captures.filter(Boolean).length;
+      document.getElementById('step2Progress').textContent = `${count} / 8`;
+
+      for (let i = 0; i < 8; i++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `relative aspect-[4/3] rounded-xl overflow-hidden border-2 transition ${
+          i === state.activeSlot ? 'border-sky-500 ring-2 ring-sky-200' : 'border-slate-200 bg-slate-100'
+        }`;
+        if (state.thumbs[i]) {
+          const img = document.createElement('img');
+          img.src = state.thumbs[i];
+          img.className = 'w-full h-full object-cover';
+          btn.appendChild(img);
+        } else {
+          btn.innerHTML = `<span class="text-xs font-black text-slate-400">${i + 1}</span>`;
+        }
+        btn.addEventListener('click', () => {
+          if (!state.isShooting) {
+            state.activeSlot = i;
+            renderStrip8();
+          }
+        });
+        strip.appendChild(btn);
+      }
+    }
+
+    function storeCapture(source, idx, isVideo) {
+      const c = document.createElement('canvas');
+      c.width = source.videoWidth || source.naturalWidth || source.width || 1280;
+      c.height = source.videoHeight || source.naturalHeight || source.height || 960;
+      const ctx = c.getContext('2d');
+      if (isVideo && state.mirror) {
+        ctx.translate(c.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(source, 0, 0, c.width, c.height);
+      state.captures[idx] = c;
+      state.thumbs[idx] = c.toDataURL('image/jpeg', 0.75);
+      renderStrip8();
+    }
+
+    async function countdown(sec) {
+      const box = document.getElementById('countdownBox');
+      const num = document.getElementById('countdownNum');
+      box.classList.remove('hidden');
+      for (let i = sec; i > 0; i--) {
+        num.textContent = i;
+        num.classList.remove('animate-pop');
+        void num.offsetWidth;
+        num.classList.add('animate-pop');
+        beep(i === 1 ? 1046 : 660, 0.08);
+        await sleep(950);
+      }
+      box.classList.add('hidden');
+    }
+
+    function triggerFlash() {
+      const flash = document.getElementById('flashBox');
+      flash.classList.remove('hidden', 'animate-flash');
+      void flash.offsetWidth;
+      flash.classList.add('animate-flash');
+      setTimeout(() => flash.classList.add('hidden'), 460);
+    }
+
+    function snap(idx) {
+      if (!video.srcObject || video.readyState < 2) return false;
+      storeCapture(video, idx, true);
+      triggerFlash();
+      beep(1200, 0.12);
+      return true;
+    }
+
+    async function shootOne() {
+      if (state.isShooting || !state.stream) return;
+      state.isShooting = true;
+      await countdown(state.timer);
+      if (snap(state.activeSlot)) {
+        const nextEmpty = state.captures.findIndex((c, i) => !c && i > state.activeSlot);
+        state.activeSlot = nextEmpty !== -1 ? nextEmpty : (state.activeSlot + 1) % 8;
+      }
+      state.isShooting = false;
+      renderStrip8();
+    }
+
+    async function shoot8() {
+      if (state.isShooting || !state.stream) return;
+      state.isShooting = true;
+      for (let i = 0; i < 8; i++) {
+        state.activeSlot = i;
+        renderStrip8();
+        await countdown(state.timer);
+        if (!snap(i)) break;
+        if (i < 7) await sleep(500);
+      }
+      state.isShooting = false;
+      renderStrip8();
+      toast('8컷 촬영 완료');
+    }
+
+    function handleFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          storeCapture(img, state.activeSlot, false);
+          const nextEmpty = state.captures.findIndex((c) => !c);
+          if (nextEmpty !== -1) state.activeSlot = nextEmpty;
+          renderStrip8();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Step 3: Select 4 & Render Final Canvas
+    function renderSelectGrid() {
+      const grid = document.getElementById('selectGrid');
+      grid.innerHTML = '';
+      state.selected = state.selected.filter((i) => Boolean(state.captures[i]));
+      document.getElementById('selectCounter').textContent = `${state.selected.length} / 4`;
+      document.getElementById('downloadBtn').disabled = state.selected.length < 4;
+
+      for (let i = 0; i < 8; i++) {
+        const order = state.selected.indexOf(i);
+        const picked = order !== -1;
+        const has = Boolean(state.thumbs[i]);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `relative aspect-[4/3] rounded-2xl overflow-hidden border-2 transition ${
+          picked ? 'border-sky-500 ring-2 ring-sky-200' : has ? 'border-slate-200 hover:border-sky-300' : 'border-dashed border-slate-200 opacity-50 cursor-not-allowed'
+        }`;
+
+        if (has) {
+          const img = document.createElement('img');
+          img.src = state.thumbs[i];
+          img.className = 'w-full h-full object-cover';
+          btn.appendChild(img);
+        } else {
+          btn.innerHTML = `<span class="text-xs font-bold text-slate-400">${i + 1}</span>`;
+        }
+
+        if (picked) {
+          const badge = document.createElement('span');
+          badge.className = 'absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-sky-500 text-white text-xs font-black flex items-center justify-center shadow';
+          badge.textContent = order + 1;
+          btn.appendChild(badge);
+        }
+
+        btn.addEventListener('click', () => {
+          if (!has) return;
+          if (picked) state.selected.splice(order, 1);
+          else if (state.selected.length < 4) state.selected.push(i);
+          else return toast('4컷까지만 선택할 수 있어요.');
+          renderSelectGrid();
+          renderResult();
+        });
+        grid.appendChild(btn);
+      }
+    }
+
+    function drawCover(ctx, img, x, y, w, h) {
+      const iw = img.width || img.videoWidth;
+      const ih = img.height || img.videoHeight;
+      const scale = Math.max(w / iw, h / ih);
+      const sw = w / scale;
+      const sh = h / scale;
+      ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
+    }
+
+    function renderResult() {
+      const frame = getFrame();
+      const slots = SLOTS[frame.layout];
+      const canvas = document.getElementById('resultCanvas');
+      canvas.width = frame.width;
+      canvas.height = frame.height;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = frame.bg;
+      ctx.fillRect(0, 0, frame.width, frame.height);
+
+      slots.forEach((slot, idx) => {
+        const capIdx = state.selected[idx];
+        const photo = capIdx !== undefined ? state.captures[capIdx] : null;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(slot.x, slot.y, slot.w, slot.h);
+        ctx.clip();
+        if (photo) {
+          ctx.filter = FILTERS[state.filter];
+          drawCover(ctx, photo, slot.x, slot.y, slot.w, slot.h);
+          ctx.filter = 'none';
+        } else {
+          ctx.fillStyle = 'rgba(255,255,255,0.75)';
+          ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
+        }
+        ctx.restore();
+      });
+
+      const overlay = state.loadedImgs[frame.id];
+      if (overlay) {
+        ctx.drawImage(overlay, 0, 0, frame.width, frame.height);
+      } else {
+        ctx.strokeStyle = frame.accent;
+        ctx.lineWidth = 8;
+        ctx.strokeRect(4, 4, frame.width - 8, frame.height - 8);
+      }
+
+      if (state.showCaption && state.captionText.trim()) {
+        ctx.save();
+        ctx.fillStyle = frame.bg === '#1E293B' ? '#F8FAFC' : '#0F172A';
+        ctx.font = `800 ${frame.layout === 'strip' ? 30 : 42}px "Noto Sans KR", Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(state.captionText.trim(), frame.width / 2, frame.height - 85);
+        ctx.restore();
+      }
+    }
+
+    // Events
+    document.getElementById('tab1').addEventListener('click', () => goStep(1));
+    document.getElementById('tab2').addEventListener('click', () => goStep(2));
+    document.getElementById('tab3').addEventListener('click', () => goStep(3));
+    document.getElementById('toStep2Btn').addEventListener('click', () => goStep(2));
+    document.getElementById('backToStep1Btn').addEventListener('click', () => goStep(1));
+    document.getElementById('toStep3Btn').addEventListener('click', () => goStep(3));
+    document.getElementById('backToStep2Btn').addEventListener('click', () => goStep(2));
+
+    document.getElementById('mirrorBtn').addEventListener('click', () => {
+      state.mirror = !state.mirror;
+      video.classList.toggle('mirror-on', state.mirror);
+      document.getElementById('mirrorState').textContent = state.mirror ? 'ON' : 'OFF';
+    });
+
+    document.getElementById('retryCamBtn').addEventListener('click', startCamera);
+    document.getElementById('auto8Btn').addEventListener('click', shoot8);
+    document.getElementById('oneShotBtn').addEventListener('click', shootOne);
+    document.getElementById('fallbackFileInput').addEventListener('change', (e) => { handleFile(e.target.files[0]); e.target.value = ''; });
+    document.getElementById('manualFileInput').addEventListener('change', (e) => { handleFile(e.target.files[0]); e.target.value = ''; });
+
+    document.getElementById('clear8Btn').addEventListener('click', () => {
+      if (state.isShooting) return;
+      state.captures = Array(8).fill(null);
+      state.thumbs = Array(8).fill(null);
+      state.selected = [];
+      state.activeSlot = 0;
+      renderStrip8();
+    });
+
+    document.getElementById('clearSelectBtn').addEventListener('click', () => {
+      state.selected = [];
+      renderSelectGrid();
+      renderResult();
+    });
+
+    document.querySelectorAll('.timer-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.timer = Number(btn.dataset.timer);
+        document.querySelectorAll('.timer-btn').forEach((b) => b.className = 'timer-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600');
+        btn.className = 'timer-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white';
+      });
+    });
+
+    document.querySelectorAll('.filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.filter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach((b) => b.className = 'filter-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600');
+        btn.className = 'filter-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-extrabold bg-sky-500 text-white';
+        renderResult();
+      });
+    });
+
+    document.getElementById('captionInput').addEventListener('input', (e) => {
+      state.captionText = e.target.value;
+      renderResult();
+    });
+
+    document.getElementById('showCaptionToggle').addEventListener('change', (e) => {
+      state.showCaption = e.target.checked;
+      renderResult();
+    });
+
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      if (state.selected.length < 4) return;
+      const a = document.createElement('a');
+      const now = new Date();
+      const p = (n) => String(n).padStart(2, '0');
+      a.download = `포토부스_${now.getFullYear()}${p(now.getMonth()+1)}${p(now.getDate())}_${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}.png`;
+      a.href = document.getElementById('resultCanvas').toDataURL('image/png');
+      a.click();
+      toast('저장 완료');
+    });
+
+    renderFrameGrid();
+  </script>
+</body>
+</html>
